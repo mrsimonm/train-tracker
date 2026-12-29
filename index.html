@@ -93,9 +93,12 @@ const ERRORS = {
   upstream: 'Systém Správy železnic teď neodpovídá.',
 };
 
+const atBorder = (d) => Boolean(d.arrivalAt && d.to && d.arrivalAt !== d.to);
 const lateText = (d) => d === null ? 'neznámé' : d > 0 ? `${d} min` : d < 0 ? `náskok ${-d} min` : 'bez zpoždění';
 function statusOf(d) {
   if (d.status === 'arrived') return ['Dojel', d.delay > 5 ? 'late' : 'ok'];
+  if (d.status === 'left') return ['Už za hranicemi', ''];
+  if (d.status === 'abroad') return ['Ještě není v Česku', d.delay > 5 ? 'late' : ''];
   if (d.status === 'waiting') return [d.delay > 0 ? `Nevyjel, +${d.delay} min` : 'Ještě nevyjel', d.delay > 0 ? 'late' : ''];
   if (d.delay === null) return ['Na cestě', ''];
   if (d.delay > 0) return [`+${d.delay} min`, d.delay > 15 ? 'bad' : d.delay > 5 ? 'late' : 'ok'];
@@ -106,9 +109,10 @@ function message(d) {
   const late = d.delay === null ? 'zpoždění neznámé' : d.delay > 0 ? `zpoždění ${d.delay} min` : d.delay < 0 ? `náskok ${-d.delay} min` : 'jede včas';
   const at = d.expectedArrival ? clock(d.expectedArrival) : '';
   if (d.status === 'arrived') return `Vlak ${d.train}${route} už dojel${at ? ` v ${at}` : ''}, ${late === 'jede včas' ? 'bez zpoždění' : late}.`;
+  if (d.status === 'left') return `Vlak ${d.train}${route} už opustil Česko, ${late}. Poslední stanice: ${d.last}${d.lastAt ? ` (${clock(d.lastAt)})` : ''}.`;
   const parts = [`Vlak ${d.train}${route}: ${d.status === 'waiting' ? `ještě nevyjel, ${late === 'jede včas' ? 'zatím bez zpoždění' : late}` : late}.`];
-  if (d.last && d.status !== 'waiting') parts.push(`Poslední stanice: ${d.last}${d.lastAt ? ` (${clock(d.lastAt)})` : ''}.`);
-  if (at) parts.push(`Očekávaný příjezd${d.to ? ` do cíle` : ''}: ${at}.`);
+  if (d.last && !['waiting', 'abroad'].includes(d.status)) parts.push(`Poslední stanice: ${d.last}${d.lastAt ? ` (${clock(d.lastAt)})` : ''}.`);
+  if (at) parts.push(`Očekávaný příjezd${atBorder(d) ? ` na hranice (${d.arrivalAt})` : ' do cíle'}: ${at}.`);
   return parts.join(' ');
 }
 function put(id, main, small) {
@@ -126,9 +130,9 @@ function render() {
     $('path').textContent = data.from && data.to ? `${data.from} – ${data.to}` : data.to || '';
     put('delay', lateText(data.delay));
     put('last', data.last || 'neznámá', data.lastAt && clock(data.lastAt));
-    $('arrLabel').textContent = data.status === 'arrived' ? 'Příjezd' : 'Očekávaný příjezd';
+    $('arrLabel').textContent = data.status === 'arrived' ? 'Příjezd' : atBorder(data) ? 'Očekávaně na hranicích' : 'Očekávaný příjezd';
     const moved = data.plannedArrival && data.expectedArrival !== data.plannedArrival;
-    put('arrival', data.expectedArrival ? clock(data.expectedArrival) : 'neznámý', moved && `podle řádu ${clock(data.plannedArrival)}`);
+    put('arrival', data.expectedArrival ? clock(data.expectedArrival) : 'neznámý', [atBorder(data) && data.arrivalAt, moved && `podle řádu ${clock(data.plannedArrival)}`].filter(Boolean).join(', '));
     $('text').textContent = message(data);
     $('gps').hidden = !data.gps;
     if (data.gps) $('gps').href = `https://www.google.com/maps?q=${Number(data.gps.lat)},${Number(data.gps.lon)}`;
@@ -145,6 +149,7 @@ function tick() {
     if (age > STALE) warn = `Pozor, údaje jsou staré ${min} min. ${warning}`;
     const left = data.expectedArrival && data.expectedArrival - now;
     if (data.status === 'arrived') $('count').textContent = 'vlak je v cíli';
+    else if (data.status === 'left') $('count').textContent = 'dál bez dat';
     else if (!data.expectedArrival) $('count').textContent = 'neznámé';
     else if (left <= 0) $('count').textContent = 'každou chvíli';
     else {

@@ -146,9 +146,11 @@ export function parseRoute(html) {
     const first = elements(row)[0];
     if (!first) continue;
     const link = findAll(first, (n) => n.tag === 'a')[0];
-    const name = text(link && text(link) ? link : first);
+    const name = text(link && text(link) ? link : first).replace(/ z$/, ''); // z = request stop
     const isTime = (s) => s === '' || toMin(s) !== null;
-    const spans = findAll(row, (n) => n.tag === 'span' && n.attrs.id !== 'currentStation')
+    // Each time is in the page twice; hidden-lg marks the copy for phones.
+    const wide = { kids: elements(row).filter((n) => !hasClass(n, 'hidden-lg')) };
+    const spans = findAll(wide, (n) => n.tag === 'span' && n.attrs.id !== 'currentStation')
       .filter((n) => !elements(n).length && isTime(text(n))).map(text);
     // Order in GRAPP: arrival (planned arrival) departure (planned departure)
     if (!name || !spans.some((s) => toMin(s) !== null)) continue;
@@ -205,7 +207,7 @@ export function summarize({ title, gps, main, route, now }) {
   const out = {
     ok: true, train: `${kind} ${number}`, name: rest.join(' ') || null,
     status: 'running', date: null, from: main.from, to: main.to,
-    delay: main.delay, note: main.note, last: main.last, lastAt: null,
+    delay: main.delay, note: main.note, last: main.last, lastAt: null, arrivalAt: null,
     plannedDeparture: null, plannedArrival: null, expectedArrival: null,
     gps, fetchedAt: now,
   };
@@ -215,8 +217,10 @@ export function summarize({ title, gps, main, route, now }) {
   const end = stops[stops.length - 1];
   const here = stops[route.current];
   out.date = date;
-  out.from = first.name;
-  out.to = end.name;
+  // GRAPP times cover only the Czech part; international trains end at the border.
+  out.from ??= first.name;
+  out.to ??= end.name;
+  out.arrivalAt = end.name;
   out.plannedDeparture = first.planDep;
   out.plannedArrival = end.planArr;
   if (here) {
@@ -230,8 +234,8 @@ export function summarize({ title, gps, main, route, now }) {
   }
   const late = (out.delay || 0) * 60_000;
   out.expectedArrival = end.arr ?? (end.planArr === null ? null : end.planArr + late);
-  if (route.current === stops.length - 1) out.status = 'arrived';
-  else if (route.current <= 0 && first.planDep !== null && now < (first.dep ?? first.planDep + late)) out.status = 'waiting';
+  if (route.current === stops.length - 1) out.status = out.to === end.name ? 'arrived' : 'left';
+  else if (route.current <= 0 && first.planDep !== null && now < (first.dep ?? first.planDep + late)) out.status = out.from === first.name ? 'waiting' : 'abroad';
   return out;
 }
 

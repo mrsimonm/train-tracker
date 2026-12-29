@@ -3,10 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { parseIndex, parseMain, parseRoute, summarize, pragueToEpoch, pragueDate } from '../worker.js';
 
+// Like GRAPP: every time is there twice, once for wide screens and once for phones.
+const cell = (t, p) => (t ? `<div class="hidden-xs"><span class="delayTo5_text"> ${t} </span></div><div class="hidden-xs"><span class="timeTT"> (${p}) </span></div>
+ <div class="hidden-lg col-xs-2"><span class="delayTo5_text"> ${t} </span><span class="timeTT"> (${p}) </span></div>` : '<div>&nbsp;</div>');
 const row = (name, a, pa, d, pd, here = false) => `<div class="row"><div class="col-4 bold"><a href="#">${name}</a></div>
- <div class="col-1"/><div>${here ? '<span id="currentStation"></span>' : ''}</div><div></div>
- <span class="delay0">${a}</span><span class="timeTT">${pa && `(${pa})`}</span><div></div><div></div>
- <span class="delay0">${d}</span><span class="timeTT">${pd && `(${pd})`}</span></div>`;
+ <div class="col-1"/><div>${here ? '<span id="currentStation"></span>' : ''}</div>
+ ${cell(a, pa)}${cell(d, pd)}</div>`;
 const routeHtml = (here) => `<div class="routeHeader"><div>x</div></div><div class="route">
 ${row('Alfa', '', '', '22:10', '22:00', here === 0)}
 ${row('Beta &amp; Gama', '23:40', '23:30', '23:45', '23:35', here === 1)}
@@ -43,6 +45,11 @@ test('same train seen after midnight keeps its start date', () => {
 test('waiting and arrived', () => {
   assert.equal(sum(0, at('2027-01-10', 21, 0)).status, 'waiting');
   assert.equal(sum(2, at('2027-01-11', 0, 45)).status, 'arrived');
+});
+test('international train: arrival is the border, not the destination', () => {
+  const main = { ...parseMain(mainHtml('zpoždění', '-')), from: 'Alfa', to: 'Wien Hbf' };
+  const s = (here) => summarize({ title: 'EC 1', gps: null, now: at('2027-01-11', 0, 45), main, route: parseRoute(routeHtml(here)) });
+  assert.equal(s(1).to, 'Wien Hbf'); assert.equal(s(1).arrivalAt, 'Delta'); assert.equal(s(2).status, 'left');
 });
 test('worker: finds the train, caches, renews an expired session, checks input', async () => {
   const now = Date.now();

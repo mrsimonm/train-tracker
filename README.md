@@ -22,7 +22,7 @@ Jednoduchá stránka, která ukáže, kde je vlak v Česku: velký stav, zpožd�
 2. Otevři editor kódu, vlož celý `worker.js` a dej Deploy. (Nebo v terminálu: `npx wrangler deploy`.)
 3. Adresu `https://….workers.dev` vlož do `DEFAULT_PROXY` v `index.html`. Na zkoušku ji stačí vložit na stránce do Nastavení proxy.
 
-**Omezení:** GRAPP zná jen vlaky, které právě jedou nebo brzy pojedou, takže datum funguje pro dnešek a noční vlaky. U některých zahraničních vlaků chybí jízdní řád, a tedy i příjezd.
+**Omezení:** GRAPP zná jen vlaky, které právě jedou nebo brzy pojedou, takže datum funguje pro dnešek a noční vlaky. U mezinárodních vlaků má časy jen na českém území, takže příjezd platí pro hranice.
 
 **Soukromí:** stránka nic nesbírá. Poslední číslo vlaku a adresa proxy zůstávají jen ve tvém prohlížeči.
 
@@ -44,7 +44,7 @@ A single page that shows where a Czech train is: big status, delay, last station
 2. Open the code editor, paste all of `worker.js` and press Deploy. (Or in a terminal: `npx wrangler deploy`.)
 3. Put its `https://….workers.dev` address into `DEFAULT_PROXY` in `index.html`. To try it first, paste it into "Nastavení proxy" on the page.
 
-**Limits:** GRAPP only knows trains that are running or about to run, so the date works for today and for overnight trains. Some international trains have no timetable there, so no arrival time.
+**Limits:** GRAPP only knows trains that are running or about to run, so the date works for today and for overnight trains. For international trains it only has times inside Czechia, so the arrival shown is at the border.
 
 **Privacy:** the page collects nothing. The last train number and the proxy address stay in your browser.
 
